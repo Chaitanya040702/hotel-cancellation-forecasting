@@ -1,0 +1,15 @@
+hotel,forecast,share_resold,extra_rooms_sold,empty_rooms_filled,guests_walked,nights_oversold_pct,net_revenue_eur
+City Hotel,None,0.0,0.0,0.0,0.0,0.0,0.0
+City Hotel,Model,0.5,31116.0,17209.0,0.0,0.0,2070682.0
+City Hotel,Model,0.75,46723.0,25820.8,6.5,0.5,3105652.9
+City Hotel,Model,1.0,62339.0,33637.0,833.5,36.0,3912045.6
+City Hotel,Segment average,0.5,29104.0,16105.5,0.0,0.0,1935181.1
+City Hotel,Segment average,0.75,43724.0,24199.7,3.0,0.4,2907326.6
+City Hotel,Segment average,1.0,58339.0,31856.0,441.0,20.8,3760435.3
+Resort Hotel,None,0.0,0.0,0.0,0.0,0.0,0.0
+Resort Hotel,Model,0.5,11506.0,8095.4,0.0,0.0,968497.8
+Resort Hotel,Model,0.75,17321.0,12175.7,14.8,2.2,1455621.5
+Resort Hotel,Model,1.0,23127.0,16061.3,212.4,14.5,1916123.5
+Resort Hotel,Segment average,0.5,10228.0,7243.6,0.2,0.1,832110.5
+Resort Hotel,Segment average,0.75,15392.0,10859.3,43.1,4.8,1247253.0
+Resort Hotel,Segment average,1.0,20565.0,14290.7,272.8,15.8,1634791.1

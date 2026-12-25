@@ -1,0 +1,40 @@
+{
+  "bookings_after_cleaning": 118563,
+  "train_bookings": 78054,
+  "test_bookings": 40509,
+  "test_period": "01 Jan 2017 to 31 Aug 2017",
+  "test_cancel_rate_pct": 38.8,
+  "revenue_cancelled_in_test": 7223580,
+  "nightly_error_pct": {
+    "model": 12.8,
+    "segment_average": 18.8
+  },
+  "scores": {
+    "Segment average (no model)": {
+      "auc": 0.707,
+      "brier": 0.1876
+    },
+    "Logistic regression": {
+      "auc": 0.806,
+      "brier": 0.1655
+    },
+    "Gradient boosting": {
+      "auc": 0.828,
+      "brier": 0.163
+    },
+    "Gradient boosting with leaking columns (not usable)": {
+      "auc": 0.876,
+      "brier": 0.1448
+    }
+  },
+  "top_drivers": {
+    "deposit_type": 0.1332,
+    "lead_time": 0.0621,
+    "total_of_special_requests": 0.0576,
+    "market_segment": 0.051,
+    "customer_type": 0.0324,
+    "adr": 0.0165,
+    "previous_bookings_not_canceled": 0.0122,
+    "reserved_room_type": 0.0042
+  }
+}

@@ -1,0 +1,5 @@
+step,bookings_left
+Raw bookings,119390
+Remove bookings with no guests,119210
+Remove bookings with no nights,118565
+"Remove negative or impossible prices (one booking at 5,400)",118563

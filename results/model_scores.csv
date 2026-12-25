@@ -1,0 +1,5 @@
+,auc,brier
+Segment average (no model),0.707,0.1876
+Logistic regression,0.806,0.1655
+Gradient boosting,0.828,0.163
+Gradient boosting with leaking columns (not usable),0.876,0.1448
