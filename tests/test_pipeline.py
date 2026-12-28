@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from decide import nightly, overbooking
+from decide import nightly, overbooking, rooms, still_live, week_ahead
 from prepare import CATEGORICAL, LEAKS, NUMERIC, clean, split
 
 
@@ -45,8 +45,25 @@ def test_nightly_spreads_a_stay_over_its_nights():
     assert len(n) == 2 and n["expected"].tolist() == [0.4, 0.4] and n["actual"].sum() == 2
 
 
-def test_no_overbooking_changes_nothing_and_more_overbooking_walks_more():
-    nights = pd.DataFrame({"booked": [100] * 50, "expected": [30.0] * 50, "actual": [30] * 50, "adr": [100.0] * 50})
-    zero = overbooking(nights, "expected", 0)
-    assert zero["extra_rooms_sold"] == 0 and zero["net_revenue_eur"] == 0
-    assert overbooking(nights, "expected", 1.0)["guests_walked"] > overbooking(nights, "expected", 0.5)["guests_walked"]
+def test_extra_guests_only_fill_rooms_that_were_empty():
+    nights = pd.DataFrame({"empty": [3] * 50, "adr": [100.0] * 50})
+    assert overbooking(nights, 0, 1.0)["net_revenue_eur"] == 0
+    r = overbooking(nights, 5, 1.0)
+    assert r["empty_rooms_filled"] == 150 and r["guests_walked"] == 100
+    assert r["net_revenue_eur"] == 150 * 100 - 100 * 150
+
+
+def test_week_ahead_ignores_rooms_cancelled_early():
+    early = bookings(is_canceled=1, lead_time=60, reservation_status_date="2016-11-20")  # cancelled in time to resell
+    late = bookings(is_canceled=1, lead_time=60, reservation_status_date="2016-12-29")
+    last_minute = bookings(lead_time=2)  # not on the books a week before
+    df, _ = clean(pd.DataFrame([bookings(lead_time=60), early, late, last_minute]))
+    assert still_live(df, pd.Timestamp("2016-12-23")).tolist() == [True, False, True, False]
+    n = week_ahead(df, {"model": np.full(4, 0.5)}, pd.Series({"City Hotel": 3})).iloc[0]
+    assert n["on_books"] == 2 and n["late_cancellations"] == 1 and n["model"] == 1.0
+    assert n["stayed"] == 2 and n["empty"] == 1
+
+
+def test_rooms_counts_only_guests_who_stayed():
+    df, _ = clean(pd.DataFrame([bookings(), bookings(), bookings(is_canceled=1)]))
+    assert rooms(df)["City Hotel"] == 2

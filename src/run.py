@@ -10,7 +10,7 @@ import pandas as pd
 from sklearn.calibration import calibration_curve
 from sklearn.inspection import permutation_importance
 
-from decide import nightly, overbooking
+from decide import DAYS_AHEAD, nightly, overbooking, rooms, still_live, week_ahead
 from model import boosted, fit_leaky, logistic, scores, segment_rate
 from prepare import CATEGORICAL, LEAKS, NUMERIC, clean, load, split
 
@@ -42,7 +42,7 @@ def main():
     drivers = pd.Series(imp.importances_mean, index=FEATS).sort_values(ascending=False).round(4)
     drivers.rename("auc_drop_when_shuffled").to_csv(ROOT / "results/drivers.csv")
 
-    # Nightly forecast and overbooking policies
+    # Nightly forecast of all cancellations
     nights = nightly(test, p)
     seg = nightly(test, preds["Segment average (no model)"]).rename(columns={"expected": "expected_segment"})
     nights = nights.merge(seg[["hotel", "night", "expected_segment"]], on=["hotel", "night"])
@@ -51,14 +51,31 @@ def main():
     nights.to_csv(ROOT / "results/nightly_forecast.csv", index=False)
     err = {name: float((nights[col] - nights["actual"]).abs().sum() / nights["actual"].sum())
            for name, col in [("model", "expected"), ("segment_average", "expected_segment")]}
-    policies = []
-    for hotel, g in nights.groupby("hotel"):
-        for col, label in [("expected", "Model"), ("expected_segment", "Segment average")]:
-            for share in [0.0, 0.5, 0.75, 1.0]:
-                if share == 0 and col == "expected_segment":
-                    continue
-                r = overbooking(g, col, share)
-                policies.append({"hotel": hotel, "forecast": label if share else "None", "share_resold": share, **r.round(1).to_dict()})
+
+    # Overbooking, decided a week ahead. Most cancelled rooms are resold long before the night, so only bookings
+    # still live a week before matter, and only on nights that are nearly full.
+    late = train[still_live(train, train["arrival_date"] - pd.Timedelta(days=DAYS_AHEAD))]
+    late_test = test[still_live(test, test["arrival_date"] - pd.Timedelta(days=DAYS_AHEAD))]
+    late_model = boosted().fit(late[FEATS], late["is_canceled"])
+    capacity = rooms(train)
+    show = 1 - train[train["lead_time"] <= DAYS_AHEAD].groupby("hotel")["is_canceled"].mean()
+    ahead = week_ahead(df, {"model": late_model.predict_proba(df[FEATS])[:, 1], "segment": segment_rate(late, df)}, capacity)
+    past = ahead[(ahead["night"] >= "2016-01-01") & (ahead["night"] < "2017-01-01")]
+    ahead = ahead[(ahead["night"] >= "2017-01-15") & (ahead["night"] < "2017-09-01")]
+    ahead.round(3).to_csv(ROOT / "results/week_ahead.csv", index=False)
+    policies, resale = [], {}
+    for hotel, g in ahead.groupby("hotel"):
+        busy, busy_2016 = g[g["nearly_full"]], past[(past["hotel"] == hotel) & past["nearly_full"]]
+        # The fixed number is chosen on 2016 nights and then tested on 2017
+        best = max(range(1, 11), key=lambda k: overbooking(busy_2016, k, show[hotel])["net_revenue_eur"])
+        resale[hotel] = {"rooms": int(capacity[hotel]), "nights": len(g), "nights_nearly_full": len(busy), "nearly_full_nights_2016": len(busy_2016),
+                         "cancelled_room_nights": int(nights.loc[nights["hotel"] == hotel, "actual"].sum()),
+                         "cancelled_in_last_week": int(g["late_cancellations"].sum()), "empty_room_nights": int(g["empty"].sum()),
+                         "empty_on_nearly_full_nights": int(busy["empty"].sum()), "fixed_extra_rooms_chosen_on_2016": best}
+        options = [("Fixed number", k, k) for k in range(0, 11)]
+        options += [(name, s, s * busy[col]) for name, col in [("Model", "model"), ("Segment average", "segment")] for s in (0.25, 0.5, 0.75, 1.0)]
+        for name, setting, extra in options:
+            policies.append({"hotel": hotel, "policy": name, "setting": setting, **overbooking(busy, extra, show[hotel]).round(1).to_dict()})
     policies = pd.DataFrame(policies)
     policies.to_csv(ROOT / "results/overbooking_policies.csv", index=False)
 
@@ -67,10 +84,13 @@ def main():
                "test_cancel_rate_pct": round(100 * y.mean(), 1),
                "revenue_cancelled_in_test": round(float(test.loc[test["is_canceled"] == 1, "revenue"].sum())),
                "nightly_error_pct": {k: round(100 * v, 1) for k, v in err.items()},
+               "resale": resale,
+               "late_cancellation_scores": {"model": scores(late_test["is_canceled"], late_model.predict_proba(late_test[FEATS])[:, 1]),
+                                            "segment_average": scores(late_test["is_canceled"], segment_rate(late, late_test))},
                "scores": table.to_dict(orient="index"),
                "top_drivers": drivers.head(8).to_dict()}
     (ROOT / "results/summary.json").write_text(json.dumps(summary, indent=2, default=str))
-    charts(table, y, p, nights, drivers, policies)
+    charts(table, y, p, nights, drivers)
     print(json.dumps(summary, indent=2, default=str)); print(policies.to_string())
 
 
@@ -79,7 +99,7 @@ def save(fig, name):
     plt.close(fig)
 
 
-def charts(table, y, p, nights, drivers, policies):
+def charts(table, y, p, nights, drivers):
     # 1. Honest models vs the leaky one
     t = table["auc"].iloc[::-1]
     fig, ax = plt.subplots(figsize=(8, 2.8))

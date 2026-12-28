@@ -1,6 +1,6 @@
-# Hotel cancellations: who will cancel, and how many rooms to resell
+# Hotel cancellations: who will cancel, and how many extra rooms to sell
 
-Two hotels lost 39% of their 2017 bookings to cancellations: €7.2 million of room revenue. This project predicts cancellations at the moment a booking arrives, forecasts cancelled room-nights for each night, and tests how many extra rooms the hotels could safely sell.
+Guests cancelled 39% of these two hotels' 2017 bookings, worth €7.2 million at the booked prices. Most of those rooms were sold again. This project predicts cancellations at the moment a booking arrives, then works out how many rooms really stayed empty and how many extra the hotels could safely sell.
 
 **Built with:** Python · pandas · scikit-learn · simulation
 
@@ -9,9 +9,9 @@ Two hotels lost 39% of their 2017 bookings to cancellations: €7.2 million of r
 ## Summary for a revenue manager
 
 - **A model ranks bookings by risk far better than segment averages** (AUC 0.83 against 0.71) when tested on 40,509 bookings from 2017 that it never saw.
-- **Nightly cancellation forecasts are off by 12.8%**, against 18.8% for the segment averages most hotels use.
-- **Reselling 75% of the forecast cancellations is the sweet spot.** In the simulation, the City Hotel fills about 25,800 empty room-nights in 7.5 months and turns away about 7 guests in total. Reselling 100% oversells on 36% of nights.
-- **The model beats segment averages on both hotels.** At the 75% setting the Resort Hotel fills 1,300 more room-nights than with segment averages and turns away 28 fewer guests.
+- **The €7.2 million is not the real loss.** The City Hotel had 36,055 cancelled room-nights in 7.5 months, but only 5,734 rooms stayed empty for any reason. 96% of the cancellations came more than a week ahead, in time to sell the room again.
+- **Overselling is worth about €29,000, not millions.** It only helps on nights that are nearly full. There were 85 of those across both hotels, with 437 empty rooms between them.
+- **A simple rule is enough.** Selling 3 extra rooms on nearly full nights would have earned about €28,800 and turned away about 7 guests. The model did no better here, because last-week cancellations are hard to predict.
 
 ![Weekly forecast against actual cancellations](images/weekly_forecast.png)
 
@@ -54,35 +54,56 @@ With these columns the model scores 0.876 instead of 0.828. It looks better, but
 
 ![What drives the prediction](images/drivers.png)
 
-**The probabilities run a little low for 2017.** More guests cancelled than in earlier years (38.8%), so bookings given about a 25% chance cancelled 36% of the time. The nightly forecasts are still close, but a hotel using this should recalibrate every few months.
+**The probabilities run a little low for 2017.** More guests cancelled than in earlier years (38.8%), so bookings given about a 25% chance cancelled 36% of the time. A hotel using this should recalibrate every few months.
 
 ![Calibration](images/calibration.png)
 
+**Added up by night, the model is off by 12.8%**, against 18.8% for segment averages. This checks the probabilities. It isn't a forecast a hotel could make in advance, because it counts every booking ever made for that night, including last-minute ones.
+
 ## How many extra rooms to sell
 
-Each night, the hotel can sell extra rooms to cover the cancellations it expects. Sell too few and rooms sit empty; sell too many and a guest arrives to no room.
+Hotels sell a few more rooms than they have, because some guests cancel too late for the room to be sold again. Sell too few and rooms sit empty; sell too many and a guest arrives to no room.
 
-The simulation sells extra rooms to cover 50%, 75% or 100% of the forecast, and draws at random 200 times whether each extra guest shows up.
+The decision is made one week before each night, using only the bookings the hotel had by then:
 
-| City Hotel, Jan to Aug 2017 | Extra rooms sold | Empty room-nights filled | Guests turned away | Nights oversold |
-|---|---|---|---|---|
-| Resell 50% (model) | 31,116 | 17,209 | 0 | 0% |
-| **Resell 75% (model)** | **46,723** | **25,821** | **7** | **0.5%** |
-| Resell 75% (segment average) | 43,724 | 24,200 | 3 | 0.4% |
-| Resell 100% (model) | 62,339 | 33,637 | 834 | 36% |
+| 15 Jan to 31 Aug 2017 | City Hotel | Resort Hotel |
+|---|---|---|
+| Rooms (most ever occupied on one night before 2017) | 226 | 187 |
+| Room-nights cancelled | 36,055 | 20,367 |
+| Cancelled in the last week | 1,519 | 878 |
+| Rooms left empty, for any reason | 5,734 | 5,620 |
+| Nights at least 95% booked a week ahead | 60 of 229 | 25 of 229 |
+| **Rooms left empty on those nights** | **332** | **105** |
 
-All policies for both hotels: [`results/overbooking_policies.csv`](results/overbooking_policies.csv).
+Overselling can only help with the last row. On other nights the hotel still had rooms to sell. The simulation adds extra rooms on top of the bookings each hotel really took, and an extra guest can only fill a room that was really empty.
+
+| Both hotels, 85 nearly full nights in 2017 | Empty rooms filled | Guests turned away | Net gain |
+|---|---|---|---|
+| 2 extra rooms a night | 150 | 1 | €20,600 |
+| **3 extra rooms a night** | **219** | **7** | **€28,800** |
+| 5 extra rooms a night | 311 | 67 | €27,200 |
+| Model, covering 25% of its forecast | 166 | 11 | €18,600 |
+| Model, covering 50% of its forecast | 287 | 116 | €15,100 |
+
+**Why 3?** Tested on 2016, 5 extra rooms earned the most money, so a rule based on profit alone would have picked 5. In 2017 that turned away 67 guests and earned slightly less than 3 did. Selling 3 turned away few guests in both years (14 in 2016, 7 in 2017), so I'd start there. I chose it after seeing both years, so a hotel should try it on new nights before relying on it.
+
+**Why not the model?** It is good at saying which bookings will cancel at some point (AUC 0.83). It is weak at saying which will cancel in the last week (0.64), and it forecast about twice as many as happened.
+
+Every setting for both hotels: [`results/overbooking_policies.csv`](results/overbooking_policies.csv).
 
 **Assumptions to check with a real hotel:**
 
-- The hotel is full at the rooms it booked. The data has no room counts, so the revenue figures are an upper bound and are best used to compare policies.
-- A guest turned away costs 1.5 nights' price to relocate. Reputation costs more, which is another reason to stop at 75%.
-- Extra guests show up at that night's average predicted rate.
+- The data has no room counts. I used the most rooms ever occupied on one night. Bookings on the books almost never went above that number, which suggests it is close.
+- There are enough extra guests to sell to on nearly full nights, each staying one night at that night's average price.
+- Extra guests show up as often as guests who booked in the last week did before 2017 (87% at the City Hotel, 94% at the Resort Hotel).
+- A guest turned away costs 1.5 nights' price to relocate. Reputation costs more.
+
+**Correction, December 2026:** an earlier version said the City Hotel could fill about 25,800 empty room-nights. That was wrong. It counted every cancelled booking as an empty room, even when the room had been sold again.
 
 ## Recommendations
 
-1. Forecast cancellations per night with the model instead of segment averages.
-2. Resell up to 75% of the forecast cancellations, and review walked guests every month.
+1. Don't plan around the €7.2 million. Most cancelled rooms were sold again.
+2. On nights at least 95% booked a week ahead, sell up to 3 extra rooms. Review guests turned away every month.
 3. Invite special requests at booking. Guests who make one are much more likely to turn up.
 4. Recalibrate the model every quarter, because cancellation rates move.
 5. Check how "non-refundable" deposits are recorded before relying on them.
@@ -90,14 +111,14 @@ All policies for both hotels: [`results/overbooking_policies.csv`](results/overb
 ## Limits
 
 - Two hotels in one country, 2015 to 2017. Patterns will differ elsewhere and after COVID.
-- No room counts or costs, so the money figures are a comparison, not a forecast.
+- No room counts or costs, so the money figures are estimates.
 - The country column is left out because of how it's recorded, though a guest's origin could genuinely matter.
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-python src/run.py    # downloads the data, about 30 seconds
+python src/run.py    # downloads the data, about 40 seconds
 pytest
 ```
 
@@ -105,7 +126,7 @@ pytest
 |---|---|
 | [`src/prepare.py`](src/prepare.py) | Cleaning, the leakage list and the time split |
 | [`src/model.py`](src/model.py) | The three methods and their scores |
-| [`src/decide.py`](src/decide.py) | Nightly forecasts and the overbooking simulation |
+| [`src/decide.py`](src/decide.py) | What was on the books a week ahead, and the overbooking simulation |
 | [`src/run.py`](src/run.py) | Runs everything and draws the charts |
 | [`results/`](results) | Scores, drivers, nightly forecasts and policy results |
 

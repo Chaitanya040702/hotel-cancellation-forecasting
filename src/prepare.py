@@ -46,6 +46,8 @@ def clean(df):
     log.append(("Remove negative or impossible prices (one booking at 5,400)", len(df)))
     df["arrival_date"] = pd.to_datetime(df["arrival_date_year"].astype(str) + "-" + df["arrival_date_month"]
                                         + "-" + df["arrival_date_day_of_month"].astype(str))
+    df["booked_on"] = df["arrival_date"] - pd.to_timedelta(df["lead_time"], unit="D")
+    df["status_date"] = pd.to_datetime(df["reservation_status_date"])  # never a model input, see LEAKS
     df["arrival_month"] = df["arrival_date_month"]
     df["has_agent"] = df["agent"].notna().astype(int)
     df["has_company"] = df["company"].notna().astype(int)

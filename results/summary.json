@@ -9,6 +9,40 @@
     "model": 12.8,
     "segment_average": 18.8
   },
+  "resale": {
+    "City Hotel": {
+      "rooms": 226,
+      "nights": 229,
+      "nights_nearly_full": 60,
+      "nearly_full_nights_2016": 67,
+      "cancelled_room_nights": 36055,
+      "cancelled_in_last_week": 1519,
+      "empty_room_nights": 5734,
+      "empty_on_nearly_full_nights": 332,
+      "fixed_extra_rooms_chosen_on_2016": 5
+    },
+    "Resort Hotel": {
+      "rooms": 187,
+      "nights": 229,
+      "nights_nearly_full": 25,
+      "nearly_full_nights_2016": 48,
+      "cancelled_room_nights": 20367,
+      "cancelled_in_last_week": 878,
+      "empty_room_nights": 5620,
+      "empty_on_nearly_full_nights": 105,
+      "fixed_extra_rooms_chosen_on_2016": 5
+    }
+  },
+  "late_cancellation_scores": {
+    "model": {
+      "auc": 0.643,
+      "brier": 0.047
+    },
+    "segment_average": {
+      "auc": 0.561,
+      "brier": 0.0438
+    }
+  },
   "scores": {
     "Segment average (no model)": {
       "auc": 0.707,
