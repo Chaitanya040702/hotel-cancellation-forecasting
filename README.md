@@ -37,7 +37,7 @@ With these columns the model scores 0.876 instead of 0.828. It looks better, but
 
 - 827 bookings had no guests, no nights or an impossible price (one at €5,400 a night). All removed and counted in [`results/cleaning_log.csv`](results/cleaning_log.csv).
 - 99% of "non-refundable" deposits are cancelled, the opposite of what the name suggests. The model uses the column as it is, but a hotel should check how it records deposits before trusting it.
-- About 32,000 rows are exact copies of others. With no booking ID, they can't be told apart from genuine group bookings, so they're kept. Splitting by arrival date keeps copies of the same group on the same side of the test.
+- About 32,000 rows are exact copies of others. With no booking ID, they can't be told apart from genuine group bookings, so they're kept. Splitting by arrival date keeps copies of the same group on the same side of the test. They do make the scores look better: counting each distinct booking once, the model's AUC is 0.76 instead of 0.83, and the segment average's is 0.64 instead of 0.71. The model's lead stays about the same.
 
 ## How the model was tested
 
@@ -110,6 +110,7 @@ Every setting for both hotels: [`results/overbooking_policies.csv`](results/over
 
 ## Limits
 
+- Special requests can be added after booking, and the data doesn't say when. Without that column the model scores 0.81 instead of 0.83.
 - Two hotels in one country, 2015 to 2017. Patterns will differ elsewhere and after COVID.
 - No room counts or costs, so the money figures are estimates.
 - The country column is left out because of how it's recorded, though a guest's origin could genuinely matter.
